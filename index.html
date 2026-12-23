@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EmoSpace — A Heart Made of Words</title>
+<meta name="description" content="A 3D heart formed entirely from words. Edit the word list and watch your heart rebuild live." />
+<link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  body { font-family: 'Quicksand', system-ui, sans-serif; background: #12060e; }
+  .font-display { font-family: 'Baloo 2', 'Quicksand', sans-serif; }
+  #scene canvas { display: block; touch-action: none; cursor: grab; }
+  #scene canvas:active { cursor: grabbing; }
+  .bg-glow {
+    background:
+      radial-gradient(ellipse 60% 50% at 50% 42%, rgba(244, 63, 94, .22), transparent 65%),
+      radial-gradient(ellipse 45% 40% at 82% 88%, rgba(168, 85, 247, .12), transparent 70%),
+      radial-gradient(ellipse 40% 35% at 12% 85%, rgba(249, 115, 22, .10), transparent 70%),
+      linear-gradient(180deg, #1b0714 0%, #12060e 55%, #0d040a 100%);
+  }
+  .glass-panel { background: rgba(24, 10, 20, .72); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+  .theme-dot { width: 1.6rem; height: 1.6rem; border-radius: 9999px; border: 2px solid transparent; transition: transform .15s ease, border-color .15s ease; }
+  .theme-dot:hover { transform: scale(1.15); }
+  .theme-dot.active { border-color: #fff; transform: scale(1.15); }
+  input[type="range"].range { --range-border: rgba(255,255,255,.15); }
+  .fade-in { animation: fadeIn .9s ease both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+  .floaty { animation: floaty 3s ease-in-out infinite; }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 99px; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+</head>
+<body class="text-rose-50 bg-glow">
+
+<!-- 3D scene -->
+<div id="scene" class="fixed inset-0"></div>
+
+<!-- Header -->
+<header class="fixed top-0 left-0 z-20 p-4 sm:p-6 pointer-events-none fade-in max-w-[min(92vw,34rem)]">
+  <div class="flex items-center gap-2 flex-wrap">
+    <span class="badge badge-secondary badge-sm font-bold gap-1">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-3"><path d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17 15.247 15.247 0 01-.383.219l-.022.012-.007.004-.003.001a.752.752 0 01-.704 0l-.003-.001z"/></svg>
+      EmoSpace
+    </span>
+    <span class="badge badge-outline badge-sm text-rose-200/80">only words · no dots · no mesh</span>
+  </div>
+  <h1 class="font-display text-4xl sm:text-5xl font-extrabold leading-[1.02] mt-3 text-white">
+    A heart made<br/>of <span class="text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-pink-400 to-orange-300">words</span>
+  </h1>
+  <p class="text-rose-100/70 text-sm sm:text-base mt-2 font-medium">
+    Every point of this 3D heart is a word from your list. Drag to spin it, scroll to zoom, hover a word — then make it yours.
+  </p>
+  <button id="headerShareBtn" class="btn btn-secondary btn-sm font-bold mt-3 pointer-events-auto shadow-lg shadow-rose-900/40">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/></svg>
+    Create share link
+  </button>
+</header>
+
+<!-- Stats -->
+<div class="fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-20 flex gap-2 fade-in pointer-events-none">
+  <span class="badge badge-ghost bg-white/5 backdrop-blur gap-1 text-rose-100/90">
+    <span id="statRendered" class="font-bold text-white">0</span> words in the heart
+  </span>
+  <span class="badge badge-ghost bg-white/5 backdrop-blur gap-1 text-rose-100/90 hidden sm:inline-flex">
+    <span id="statUnique" class="font-bold text-white">0</span> in your list
+  </span>
+</div>
+
+<!-- Hint -->
+<div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden md:block fade-in">
+  <span class="text-xs font-semibold tracking-wide text-rose-100/40 uppercase">drag to rotate · scroll to zoom · hover a word</span>
+</div>
+
+<!-- Mobile panel toggle -->
+<button id="panelToggle" class="btn btn-secondary btn-circle fixed bottom-5 right-5 z-30 shadow-xl shadow-rose-900/40 lg:hidden" aria-label="Toggle controls">
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="size-6"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 12h9.75m-9.75 5.25h9.75M6 20.25h.008v.008H6v-.008ZM6 12h.008v.008H6V12Zm0-5.25h.008v.008H6V6.75Z"/></svg>
+</button>
+
+<!-- Control panel -->
+<aside id="panel" class="glass-panel fixed z-20 right-3 left-3 bottom-20 lg:left-auto lg:top-4 lg:bottom-4 lg:right-4 lg:w-[22.5rem] rounded-box border border-white/10 shadow-2xl shadow-black/50 hidden lg:flex flex-col overflow-hidden fade-in">
+  <div class="overflow-y-auto p-5 space-y-5 grow">
+
+    <!-- Words -->
+    <section>
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-display font-bold text-lg text-white flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-5 text-rose-400"><path d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17 15.247 15.247 0 01-.383.219l-.022.012-.007.004-.003.001a.752.752 0 01-.704 0l-.003-.001z"/></svg>
+          Your words
+        </h2>
+        <span id="wordCountBadge" class="badge badge-secondary badge-sm font-bold">0 words</span>
+      </div>
+      <div class="join w-full mb-2">
+        <button class="btn btn-xs join-item grow" data-preset="love">Love</button>
+        <button class="btn btn-xs join-item grow" data-preset="emotions">Emotions</button>
+        <button class="btn btn-xs join-item grow" data-preset="calm">Calm</button>
+        <button class="btn btn-xs join-item grow" data-preset="dream">Dream</button>
+      </div>
+      <textarea id="wordList" class="textarea textarea-bordered w-full bg-white/5 border-white/10 focus:border-rose-400 h-32 text-rose-50 placeholder:text-rose-200/40 leading-relaxed" placeholder="one word per line, or comma separated…"></textarea>
+      <p class="text-xs text-rose-100/50 mt-1.5 font-medium">Separate with commas, spaces or new lines. The heart rebuilds live — try your own names &amp; words.</p>
+      <div id="emptyAlert" class="alert alert-warning alert-soft mt-2 hidden text-xs py-2">
+        <span>Add at least one word to build the heart.</span>
+      </div>
+    </section>
+
+    <div class="divider divider-white/10 my-0"></div>
+
+    <!-- Shape -->
+    <section class="space-y-4">
+      <h3 class="font-display font-bold text-white">Shape &amp; motion</h3>
+
+      <div>
+        <div class="flex justify-between text-sm font-semibold mb-1"><label for="density">Words in heart</label><span id="densityVal" class="text-rose-300">1600</span></div>
+        <input id="density" type="range" min="300" max="3000" step="100" value="1600" class="range range-secondary range-sm w-full" />
+      </div>
+      <div>
+        <div class="flex justify-between text-sm font-semibold mb-1"><label for="wordSize">Word size</label><span id="wordSizeVal" class="text-rose-300">1.0×</span></div>
+        <input id="wordSize" type="range" min="5" max="20" step="1" value="10" class="range range-secondary range-sm w-full" />
+      </div>
+      <div>
+        <div class="flex justify-between text-sm font-semibold mb-1"><label for="speed">Rotation speed</label><span id="speedVal" class="text-rose-300">1.0×</span></div>
+        <input id="speed" type="range" min="0" max="30" step="1" value="10" class="range range-secondary range-sm w-full" />
+      </div>
+      <div>
+        <div class="flex justify-between text-sm font-semibold mb-1"><label for="beat">Heartbeat strength</label><span id="beatVal" class="text-rose-300">40%</span></div>
+        <input id="beat" type="range" min="0" max="100" step="5" value="40" class="range range-error range-sm w-full" />
+      </div>
+      <div>
+        <div class="flex justify-between text-sm font-semibold mb-1"><label for="explode">Explode</label><span id="explodeVal" class="text-rose-300">0%</span></div>
+        <input id="explode" type="range" min="0" max="100" step="1" value="0" class="range range-warning range-sm w-full" />
+      </div>
+
+      <label class="flex items-center justify-between cursor-pointer bg-white/5 hover:bg-white/10 transition rounded-field px-3 py-2.5">
+        <span class="text-sm font-semibold">Auto-rotate</span>
+        <input id="autoRotate" type="checkbox" class="toggle toggle-secondary toggle-sm" checked />
+      </label>
+      <label class="flex items-center justify-between cursor-pointer bg-white/5 hover:bg-white/10 transition rounded-field px-3 py-2.5">
+        <span class="text-sm font-semibold">Heartbeat</span>
+        <input id="heartbeatOn" type="checkbox" class="toggle toggle-error toggle-sm" checked />
+      </label>
+    </section>
+
+    <div class="divider divider-white/10 my-0"></div>
+
+    <!-- Theme -->
+    <section>
+      <h3 class="font-display font-bold text-white mb-2">Colour theme</h3>
+      <div id="themes" class="flex items-center gap-3 flex-wrap">
+        <button class="theme-dot active" data-theme-name="rose" title="Rose" style="background:linear-gradient(135deg,#fb7185,#e11d48,#f9a8d4)"></button>
+        <button class="theme-dot" data-theme-name="sunset" title="Sunset" style="background:linear-gradient(135deg,#fbbf24,#f97316,#ef4444)"></button>
+        <button class="theme-dot" data-theme-name="violet" title="Violet" style="background:linear-gradient(135deg,#a78bfa,#7c3aed,#f472b6)"></button>
+        <button class="theme-dot" data-theme-name="ocean" title="Ocean" style="background:linear-gradient(135deg,#22d3ee,#3b82f6,#2dd4bf)"></button>
+        <button class="theme-dot" data-theme-name="gold" title="Gold" style="background:linear-gradient(135deg,#fde68a,#f59e0b,#fff7ed)"></button>
+        <button class="theme-dot" data-theme-name="candy" title="Candy" style="background:linear-gradient(135deg,#f9a8d4,#c084fc,#67e8f9)"></button>
+        <span id="themeName" class="text-sm font-bold text-rose-200 ml-1">Rose</span>
+      </div>
+    </section>
+  </div>
+
+  <!-- Actions -->
+  <div class="p-4 pt-3 border-t border-white/10 bg-black/20">
+    <!-- Share -->
+    <div class="mb-3">
+      <label for="shareLink" class="text-sm font-bold text-white flex items-center gap-1.5 mb-1.5">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4 text-rose-300"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/></svg>
+        Create a link to this heart
+      </label>
+      <div class="join w-full">
+        <input id="shareLink" type="text" readonly class="input input-bordered join-item grow bg-white/5 border-white/10 text-rose-100/80 text-xs min-w-0" />
+        <button id="copyLinkBtn" class="btn btn-secondary join-item font-bold">Copy link</button>
+      </div>
+      <p class="text-xs text-rose-100/50 mt-1 font-medium">Anyone opening this link sees exactly your words, theme &amp; settings.</p>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <button id="pulseBtn" class="btn btn-error text-white font-bold">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-5"><path d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17 15.247 15.247 0 01-.383.219l-.022.012-.007.004-.003.001a.752.752 0 01-.704 0l-.003-.001z"/></svg>
+        Pulse it
+      </button>
+      <button id="shuffleBtn" class="btn btn-outline border-white/20 text-rose-50 hover:bg-white/10 font-bold">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 00-3.7-3.8 48.196 48.196 0 00-5.324 0 4.006 4.006 0 00-3.7 3.8A48.576 48.576 0 007.5 12c0 1.232.046 2.453.138 3.662a4.006 4.006 0 003.7 3.8c1.773.125 3.55.125 5.324 0a4.006 4.006 0 003.7-3.8c.092-1.209.138-2.43.138-3.662Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M1.5 10.5h3.75a4.5 4.5 0 014.5 4.5v.75m0 0h6.75m0 0a4.5 4.5 0 01-4.5 4.5H8.25m-6.75-9.75h.008v.008H1.5V10.5Zm0 4.5h.008v.008H1.5v-.008Z" opacity="0"/></svg>
+        Shuffle
+      </button>
+      <button id="explodeBtn" class="btn btn-outline border-white/20 text-rose-50 hover:bg-white/10 font-bold">Explode</button>
+      <button id="shotBtn" class="btn btn-outline border-white/20 text-rose-50 hover:bg-white/10 font-bold">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="size-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0Z"/></svg>
+        Save PNG
+      </button>
+    </div>
+    <button id="fullscreenBtn" class="btn btn-ghost btn-sm w-full mt-2 text-rose-100/70 hover:bg-white/5">Fullscreen view</button>
+  </div>
+</aside>
+
+<!-- Toast -->
+<div id="toast" class="toast toast-bottom toast-center z-50 hidden">
+  <div class="alert alert-success shadow-2xl font-bold"><span id="toastText">Link copied — send it to someone!</span></div>
+</div>
+
+<!-- Hovered word tooltip -->
+<div id="tooltip" class="fixed z-30 pointer-events-none hidden">
+  <span class="badge badge-lg bg-white text-rose-600 font-extrabold shadow-2xl shadow-rose-900/50 layer px-3 py-3 text-base floaty" id="tooltipText"></span>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ---------- Word presets (the "given lists") ---------- */
+const PRESETS = {
+  love: ["love","adore","cherish","forever","always","darling","sweetheart","beloved","together","xoxo","my heart","soulmate","dream","smile","warmth","kiss","hug","home","you & me","endless"],
+  emotions: ["joy","happy","sad","hope","fear","calm","angry","proud","shy","brave","lonely","excited","grateful","hurt","healing","feeling","emospace","mindful","cry","laugh"],
+  calm: ["breathe","peace","still","soft","gentle","slow","quiet","present","ease","flow","serene","mindful","rest","light","clear","simple","now","let go","inhale","exhale"],
+  dream: ["dream","wish","star","moon","glow","spark","magic","wonder","imagine","believe","rise","shine","free","wild","bold","create","fly","hope","tomorrow","yes"],
+};
+const THEMES = {
+  rose:  { label: "Rose",   colors: ["#fb7185","#f43f5e","#fda4af","#f472b6","#fecdd3","#e11d48"] },
+  sunset:{ label: "Sunset", colors: ["#fbbf24","#f97316","#ef4444","#fb923c","#fde68a","#f87171"] },
+  violet:{ label: "Violet", colors: ["#a78bfa","#8b5cf6","#f472b6","#c4b5fd","#e879f9","#ddd6fe"] },
+  ocean: { label: "Ocean",  colors: ["#22d3ee","#38bdf8","#2dd4bf","#60a5fa","#a5f3fc","#818cf8"] },
+  gold:  { label: "Gold",   colors: ["#fde68a","#f59e0b","#fcd34d","#fef3c7","#d97706","#fff7ed"] },
+  candy: { label: "Candy",  colors: ["#f9a8d4","#c084fc","#67e8f9","#f0abfc","#a5f3fc","#fdba74"] },
+};
+
+/* ---------- State ---------- */
+const state = {
+  words: [...PRESETS.love],
+  theme: "rose",
+  density: 1600, wordSize: 1.0, speed: 1.0, beat: 0.4, explode: 0,
+  heartbeat: true, pulseEnergy: 0, exploded: false,
+};
+
+/* ---------- Scene ---------- */
+const container = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(0, 1.0, innerWidth / innerHeight < 0.85 ? 34 : 24);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.enablePan = false;
+controls.minDistance = 10;
+controls.maxDistance = 65;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 1.2;
+
+const heartGroup = new THREE.Group();
+scene.add(heartGroup);
+
+/* ---------- Word textures (cached, white text tinted per-sprite) ---------- */
+const textureCache = new Map();
+function wordTexture(word) {
+  if (textureCache.has(word)) return textureCache.get(word);
+  const fontSize = 72;
+  const pad = 36;
+  const meas = document.createElement('canvas').getContext('2d');
+  meas.font = `800 ${fontSize}px 'Baloo 2', 'Quicksand', sans-serif`;
+  const textW = Math.ceil(meas.measureText(word).width);
+  const canvas = document.createElement('canvas');
+  canvas.width = textW + pad * 2;
+  canvas.height = fontSize + pad * 2;
+  const ctx = canvas.getContext('2d');
+  ctx.font = `800 ${fontSize}px 'Baloo 2', 'Quicksand', sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(255,255,255,0.85)';
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(word, canvas.width / 2, canvas.height / 2 + 4);
+  ctx.shadowBlur = 0;
+  ctx.fillText(word, canvas.width / 2, canvas.height / 2 + 4);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  const entry = { tex, aspect: canvas.width / canvas.height };
+  textureCache.set(word, entry);
+  return entry;
+}
+
+/* ---------- 3D heart sampling ----------
+   Uniform rejection sampling inside the TRUE heart polygon (no scaling
+   tricks that distort the lobes/tip), widened 18%, with depth driven by
+   distance-to-edge: puffy front/back volume that thins to the rim. */
+function heartPoint2D(t) {
+  const x = 16 * Math.pow(Math.sin(t), 3);
+  const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+  return { x, y };
+}
+const OUTLINE = [];
+for (let i = 0; i < 360; i++) OUTLINE.push(heartPoint2D((i / 360) * Math.PI * 2));
+function pointInHeart(x, y) {
+  let inside = false;
+  for (let i = 0, j = OUTLINE.length - 1; i < OUTLINE.length; j = i++) {
+    const xi = OUTLINE[i].x, yi = OUTLINE[i].y, xj = OUTLINE[j].x, yj = OUTLINE[j].y;
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function edgeDistance(x, y) {
+  let best = Infinity;
+  for (let i = 0; i < OUTLINE.length; i += 2) {
+    const dx = x - OUTLINE[i].x, dy = y - OUTLINE[i].y;
+    const d = dx * dx + dy * dy;
+    if (d < best) best = d;
+  }
+  return Math.sqrt(best);
+}
+const HEART_SCALE = 0.42;   // world size: ~15.9 wide x ~12.2 tall (big on screen)
+const HEART_WIDEN = 1.18;   // extra width so it doesn't look squeezed tall
+const HEART_CENTER_Y = -2.2;
+function sampleHeart() {
+  let x = 0, y = 0;
+  for (let tries = 0; tries < 80; tries++) {
+    x = (Math.random() * 2 - 1) * 16;
+    y = -17 + Math.random() * 29.5;
+    if (pointInHeart(x, y)) break;
+  }
+  const edge = edgeDistance(x, y);
+  const t = THREE.MathUtils.clamp(edge / 9, 0, 1);          // 0 at rim -> 1 deep inside
+  const dome = Math.sqrt(1 - Math.pow(1 - t, 2));           // thick middle, thin rim
+  const maxDepth = 6.2;
+  let z;
+  if (Math.random() < 0.35) {
+    // surface shell points (front/back faces stay defined when rotating)
+    z = (Math.random() < 0.5 ? -1 : 1) * dome * maxDepth * (0.85 + Math.random() * 0.15);
+  } else {
+    z = (Math.random() * 2 - 1) * dome * maxDepth;
+  }
+  return new THREE.Vector3(x * HEART_WIDEN * HEART_SCALE, (y - HEART_CENTER_Y) * HEART_SCALE, z * HEART_SCALE);
+}
+
+/* ---------- Build / rebuild the word heart ---------- */
+let sprites = [];
+function wordBaseHeight(word, jitter = 1) {
+  const lenFactor = THREE.MathUtils.clamp(7 / Math.max(3, word.length), 0.4, 1.1);
+  return 1.05 * state.wordSize * lenFactor * jitter;
+}
+function rebuild(animateIn = true) {
+  const words = state.words.filter(w => w.trim().length);
+  // dispose old sprites (materials only — textures are cached & shared)
+  for (const sp of sprites) { sp.material.dispose(); heartGroup.remove(sp); }
+  sprites = [];
+  document.getElementById('statRendered').textContent = '0';
+  if (!words.length) return;
+
+  const palette = THEMES[state.theme].colors.map(c => new THREE.Color(c));
+  const now = performance.now() / 1000;
+
+  for (let i = 0; i < state.density; i++) {
+    const word = words[(Math.random() * words.length) | 0];
+    const { tex, aspect } = wordTexture(word);
+    const color = palette[(Math.random() * palette.length) | 0].clone();
+    color.offsetHSL(0, (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.14);
+    const mat = new THREE.SpriteMaterial({ map: tex, color, transparent: true, depthWrite: false });
+
+    const base = wordBaseHeight(word, 0.8 + Math.random() * 0.45);
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(base * aspect, base, 1);
+    sprite.center.set(0.5, 0.5);
+
+    const target = sampleHeart();
+    const startDir = new THREE.Vector3().randomDirection().multiplyScalar(16 + Math.random() * 10);
+    sprite.position.copy(animateIn ? startDir : target);
+    sprite.userData = {
+      word, target, start: startDir,
+      delay: Math.random() * 0.9, dur: 1.1 + Math.random() * 0.7,
+      appearAt: now, baseScale: sprite.scale.clone(),
+      explodeFactor: 0.7 + Math.random() * 0.9,
+      bobPhase: Math.random() * Math.PI * 2,
+      bobAmp: 0.05 + Math.random() * 0.12,
+      spinSpeed: (Math.random() - 0.5) * 0.6,
+    };
+    heartGroup.add(sprite);
+    sprites.push(sprite);
+  }
+  document.getElementById('statRendered').textContent = sprites.length.toLocaleString();
+}
+
+/* ---------- Heartbeat easing (double thump) ---------- */
+function heartbeatPulse(t) {
+  const period = 1.35;
+  const p = (t % period) / period;
+  const thump = (center, width) => Math.exp(-Math.pow((p - center) / width, 2));
+  return thump(0.08, 0.045) + 0.55 * thump(0.24, 0.05);
+}
+const easeOutCubic = x => 1 - Math.pow(1 - x, 3);
+const easeInOut = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+
+/* ---------- Hover a word ---------- */
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2(-10, -10);
+const tooltip = document.getElementById('tooltip');
+const tooltipText = document.getElementById('tooltipText');
+let hovered = null;
+let pointerClient = { x: 0, y: 0 };
+renderer.domElement.addEventListener('pointermove', e => {
+  pointer.x = (e.clientX / innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+  pointerClient = { x: e.clientX, y: e.clientY };
+});
+renderer.domElement.addEventListener('pointerleave', () => { pointer.set(-10, -10); });
+
+function updateHover() {
+  if (pointer.x < -5 || !sprites.length) return;
+  raycaster.setFromCamera(pointer, camera);
+  const hit = raycaster.intersectObjects(sprites, false)[0];
+  const obj = hit ? hit.object : null;
+  if (hovered && hovered !== obj) {
+    hovered.scale.copy(hovered.userData.baseScale);
+    hovered.material.opacity = 1;
+  }
+  hovered = obj;
+  if (hovered) {
+    hovered.scale.copy(hovered.userData.baseScale).multiplyScalar(1.9);
+    hovered.material.opacity = 1;
+    tooltipText.textContent = hovered.userData.word;
+    tooltip.classList.remove('hidden');
+    tooltip.style.left = (pointerClient.x + 14) + 'px';
+    tooltip.style.top = (pointerClient.y - 14) + 'px';
+    renderer.domElement.style.cursor = 'pointer';
+  } else {
+    tooltip.classList.add('hidden');
+    renderer.domElement.style.cursor = 'grab';
+  }
+}
+
+/* ---------- Animation loop ---------- */
+const clock = new THREE.Clock();
+let explodeCurrent = 0;
+function tick() {
+  requestAnimationFrame(tick);
+  const t = clock.getElapsedTime();
+  const nowSec = performance.now() / 1000;
+
+  // heartbeat + manual pulse
+  state.pulseEnergy *= 0.94;
+  const beat = (state.heartbeat ? heartbeatPulse(t) * state.beat : 0) + state.pulseEnergy;
+  const s = 1 + beat * 0.13;
+  heartGroup.scale.set(s, s, s);
+  heartGroup.position.y = Math.sin(t * 0.7) * 0.35;
+  heartGroup.rotation.z = Math.sin(t * 0.5) * 0.03;
+
+  explodeCurrent += (state.explode - explodeCurrent) * 0.07;
+
+  for (const sp of sprites) {
+    const u = sp.userData;
+    const raw = THREE.MathUtils.clamp((nowSec - u.appearAt - u.delay) / u.dur, 0, 1);
+    const e = easeInOut(raw);
+    const pos = u.start.clone().lerp(u.target, e);
+    // explode outward from centre
+    if (explodeCurrent > 0.001) {
+      const dir = u.target.clone();
+      const len = dir.length() || 1;
+      pos.add(dir.normalize().multiplyScalar(explodeCurrent * 7 * u.explodeFactor * e));
+    }
+    // gentle float once arrived
+    pos.y += Math.sin(t * 1.4 + u.bobPhase) * u.bobAmp * e;
+    pos.x += Math.cos(t * 1.1 + u.bobPhase) * u.bobAmp * 0.6 * e;
+    sp.position.copy(pos);
+    sp.material.opacity = raw < 1 ? e : 1;
+    if (sp !== hovered) sp.scale.copy(u.baseScale).multiplyScalar(0.6 + 0.4 * e);
+    u.materialRotation = (u.materialRotation || 0) + 0; // sprites face camera; keep rotation static for readability
+  }
+
+  controls.autoRotateSpeed = state.speed * 1.2;
+  controls.update();
+  updateHover();
+  renderer.render(scene, camera);
+}
+
+/* ---------- UI wiring ---------- */
+const $ = id => document.getElementById(id);
+const wordListEl = $('wordList');
+
+/* ---------- Share links: encode the whole heart into the URL ---------- */
+function readShareParams() {
+  const p = new URLSearchParams(location.search);
+  const num = k => { const v = parseFloat(p.get(k)); return Number.isFinite(v) ? v : null; };
+  return {
+    words: p.get('words') ? parseWords(p.get('words')) : null,
+    theme: THEMES[p.get('theme')] ? p.get('theme') : null,
+    density: num('density'), size: num('size'), speed: num('speed'),
+    beat: num('beat'), explode: num('explode'),
+    rotate: p.get('rotate'), heartbeat: p.get('heartbeat'),
+  };
+}
+function buildShareURL() {
+  const url = new URL(location.href);
+  url.hash = '';
+  url.searchParams.set('words', state.words.join(','));
+  url.searchParams.set('theme', state.theme);
+  url.searchParams.set('density', String(state.density));
+  url.searchParams.set('size', String(Math.round(state.wordSize * 10)));
+  url.searchParams.set('speed', String(Math.round(state.speed * 10)));
+  url.searchParams.set('beat', String(Math.round(state.beat * 100)));
+  url.searchParams.set('explode', String(Math.round(state.explode * 100)));
+  url.searchParams.set('rotate', $('autoRotate')?.checked ? '1' : '0');
+  url.searchParams.set('heartbeat', state.heartbeat ? '1' : '0');
+  return url.toString();
+}
+function syncShareLink() {
+  const el = $('shareLink');
+  if (el) el.value = buildShareURL();
+}
+let toastTimer;
+function showToast(msg) {
+  $('toastText').textContent = msg;
+  const toast = $('toast');
+  toast.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+}
+async function copyShareLink() {
+  syncShareLink();
+  const link = $('shareLink').value;
+  history.replaceState(null, '', link);
+  try {
+    await navigator.clipboard.writeText(link);
+    showToast('Link copied — send it to someone!');
+  } catch {
+    $('shareLink').select();
+    document.execCommand('copy');
+    showToast('Link copied — send it to someone!');
+  }
+}
+$('copyLinkBtn').addEventListener('click', copyShareLink);
+$('headerShareBtn').addEventListener('click', copyShareLink);
+let shareTimer;
+$('panel').addEventListener('input', () => { clearTimeout(shareTimer); shareTimer = setTimeout(syncShareLink, 200); });
+
+function parseWords(text) {
+  return [...new Set(text.split(/[\n,]+/).map(w => w.trim().toLowerCase()).filter(Boolean))];
+}
+function syncWordUI() {
+  const words = parseWords(wordListEl.value);
+  state.words = words;
+  $('wordCountBadge').textContent = `${words.length} word${words.length === 1 ? '' : 's'}`;
+  $('statUnique').textContent = words.length;
+  $('emptyAlert').classList.toggle('hidden', words.length > 0);
+  return words;
+}
+let rebuildTimer;
+wordListEl.addEventListener('input', () => {
+  syncWordUI();
+  clearTimeout(rebuildTimer);
+  rebuildTimer = setTimeout(() => rebuild(false), 450);
+});
+document.querySelectorAll('[data-preset]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    wordListEl.value = PRESETS[btn.dataset.preset].join(', ');
+    syncWordUI();
+    syncShareLink();
+    rebuild(true);
+  });
+});
+
+function bindRange(id, valId, fmt, apply) {
+  const el = $(id);
+  const show = () => { $(valId).textContent = fmt(parseFloat(el.value)); };
+  el.addEventListener('input', () => { show(); apply(parseFloat(el.value)); });
+  show();
+}
+function refreshSpriteSizes() {
+  for (const sp of sprites) {
+    const u = sp.userData;
+    const base = wordBaseHeight(u.word);
+    const aspect = u.baseScale.x / u.baseScale.y;
+    u.baseScale.set(base * aspect, base, 1);
+    if (sp !== hovered) sp.scale.copy(u.baseScale);
+  }
+}
+bindRange('density', 'densityVal', v => v.toLocaleString(), v => { state.density = v; clearTimeout(rebuildTimer); rebuildTimer = setTimeout(() => rebuild(false), 250); });
+bindRange('wordSize', 'wordSizeVal', v => `${(v / 10).toFixed(1)}×`, v => { state.wordSize = v / 10; refreshSpriteSizes(); });
+bindRange('speed', 'speedVal', v => `${(v / 10).toFixed(1)}×`, v => { state.speed = v / 10; });
+bindRange('beat', 'beatVal', v => `${v}%`, v => { state.beat = v / 100; });
+bindRange('explode', 'explodeVal', v => `${Math.round(v)}%`, v => { state.explode = v / 100; $('explodeBtn').textContent = v > 5 ? 'Implode' : 'Explode'; state.exploded = v > 5; });
+
+$('autoRotate').addEventListener('change', e => { controls.autoRotate = e.target.checked; });
+$('heartbeatOn').addEventListener('change', e => { state.heartbeat = e.target.checked; });
+
+document.querySelectorAll('.theme-dot').forEach(dot => {
+  dot.addEventListener('click', () => {
+    document.querySelectorAll('.theme-dot').forEach(d => d.classList.remove('active'));
+    dot.classList.add('active');
+    state.theme = dot.dataset.themeName;
+    $('themeName').textContent = THEMES[state.theme].label;
+    syncShareLink();
+    rebuild(false);
+  });
+});
+
+$('pulseBtn').addEventListener('click', () => { state.pulseEnergy = 1.6; });
+$('shuffleBtn').addEventListener('click', () => rebuild(true));
+$('explodeBtn').addEventListener('click', () => {
+  const target = state.exploded ? 0 : 85;
+  const el = $('explode');
+  el.value = target;
+  el.dispatchEvent(new Event('input'));
+});
+$('shotBtn').addEventListener('click', () => {
+  renderer.render(scene, camera);
+  const a = document.createElement('a');
+  a.download = 'word-heart.png';
+  a.href = renderer.domElement.toDataURL('image/png');
+  a.click();
+});
+$('fullscreenBtn').addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.();
+});
+$('panelToggle').addEventListener('click', () => {
+  const panel = $('panel');
+  panel.classList.toggle('hidden');
+  panel.classList.toggle('flex');
+});
+
+/* ---------- Init ---------- */
+const shared = readShareParams();
+const wasShared = !!shared.words?.length;
+// apply shared settings to the controls (dispatching 'input' updates state + labels)
+if (shared.theme) {
+  state.theme = shared.theme;
+  document.querySelectorAll('.theme-dot').forEach(d => d.classList.toggle('active', d.dataset.themeName === shared.theme));
+  $('themeName').textContent = THEMES[shared.theme].label;
+}
+[['density', shared.density], ['wordSize', shared.size], ['speed', shared.speed], ['beat', shared.beat], ['explode', shared.explode]]
+  .forEach(([id, v]) => { if (v !== null) { const el = $(id); el.value = v; el.dispatchEvent(new Event('input')); } });
+if (shared.rotate !== null) { $('autoRotate').checked = shared.rotate !== '0'; controls.autoRotate = $('autoRotate').checked; }
+if (shared.heartbeat !== null) { $('heartbeatOn').checked = shared.heartbeat !== '0'; state.heartbeat = $('heartbeatOn').checked; }
+
+wordListEl.value = (shared.words?.length ? shared.words : PRESETS.love).join(', ');
+syncWordUI();
+syncShareLink();
+rebuild(true);
+tick();
+if (wasShared) setTimeout(() => showToast('This heart was shared with you — make your own below!'), 1400);
+// Re-draw word textures once the display font arrives so text uses Baloo 2.
+if (document.fonts?.ready) document.fonts.ready.then(() => { textureCache.clear(); rebuild(false); });
+
+addEventListener('keydown', e => {
+  if (e.code === 'Space' && !/TEXTAREA|INPUT/.test(document.activeElement.tagName)) { e.preventDefault(); state.pulseEnergy = 1.6; }
+});
+function layoutHeart() {
+  // keep the (now larger) heart clear of the right-hand panel on desktop
+  heartGroup.position.x = innerWidth > 1024 ? -3.4 : 0;
+}
+layoutHeart();
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  layoutHeart();
+});
+</script>
+</body>
+</html>
