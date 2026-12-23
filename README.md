@@ -1,7 +1,16 @@
 # EmoSpace — Word Heart
 
+**Live site:** https://luvbyte.github.io/emospace/
+
 A 3D heart built **only from words**. There are no dots, particles or mesh — every
 point of the heart is a word sprite picked from your list.
+
+## Share a link
+
+Use **Create share link** (top-left) or **Copy link** (panel) — your words, theme
+and settings are encoded into the URL, e.g.
+`?words=love,adore,forever&theme=violet&density=2200`.
+Anyone opening that link sees exactly your heart.
 
 ## Run it
 
